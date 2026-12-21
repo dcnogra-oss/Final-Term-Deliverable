@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { useAuthGuard } from "@/frontend/hooks/useAuthGuard";
+import { useAuthGuard } from "@/hooks/useAuthGuard";
 import { apiClient } from "@/lib/api";
 import { CONFIG } from "@/lib/config";
 import { Button } from "@/components/ui/button";
