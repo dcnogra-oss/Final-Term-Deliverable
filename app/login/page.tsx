@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Eye, EyeOff, PackageSearch } from "lucide-react";
+import { Outfit } from "next/font/google";
+import { Eye, EyeOff, Headphones, KeyRound, Umbrella, Wallet } from "lucide-react";
 import { useAuthGuard } from "@/hooks/useAuthGuard";
 import { apiClient } from "@/lib/api";
 import { setTokens } from "@/lib/auth";
@@ -11,18 +12,41 @@ import { CONFIG } from "@/lib/config";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+
+const display = Outfit({ subsets: ["latin"], weight: ["600", "800"] });
 
 interface LoginResponse {
   accessToken: string;
   refreshToken?: string;
+}
+
+// Claim tags hanging on strings; they swing once when the page opens
+function HangingTags({ className }: { className: string }) {
+  const tags = [
+    { Icon: Umbrella, color: "bg-[#FF8A5B] text-[#3B1204]", string: "h-6" },
+    { Icon: KeyRound, color: "bg-[#FFC94D] text-[#3D2A00]", string: "h-12" },
+    { Icon: Headphones, color: "bg-[#5EEAD4] text-[#042F2E]", string: "h-8" },
+    { Icon: Wallet, color: "bg-[#C4B5FD] text-[#2E1065]", string: "h-14" },
+  ];
+  return (
+    <div aria-hidden="true" className={`pointer-events-none gap-4 ${className}`}>
+      <style>{`@keyframes tag-swing{0%{transform:rotate(9deg)}30%{transform:rotate(-6deg)}55%{transform:rotate(4deg)}80%{transform:rotate(-2deg)}100%{transform:rotate(0)}}`}</style>
+      {tags.map(({ Icon, color, string }, i) => (
+        <div
+          key={i}
+          className="flex origin-top flex-col items-center motion-safe:[animation:tag-swing_2.4s_ease-in-out]"
+        >
+          <span className={`w-px bg-white/50 ${string}`} />
+          <span
+            className={`flex h-20 w-14 flex-col items-center justify-between pb-3 pt-3 shadow-lg [clip-path:polygon(50%_0,100%_18%,100%_100%,0_100%,0_18%)] ${color}`}
+          >
+            <span className="h-2 w-2 rounded-full bg-[#2B3038]" />
+            <Icon className="h-7 w-7" />
+          </span>
+        </div>
+      ))}
+    </div>
+  );
 }
 
 export default function LoginPage() {
@@ -55,25 +79,31 @@ export default function LoginPage() {
     }
   };
 
-  return (
-    <div className="flex min-h-screen items-center justify-center p-4 bg-background">
-      <Card className="w-full max-w-md">
-        <CardHeader className="items-center text-center">
-          <div className="mx-auto mb-2 flex h-14 w-14 items-center justify-center rounded-full bg-primary/10">
-            <PackageSearch className="h-7 w-7 text-primary" aria-hidden="true" />
-          </div>
-          <CardTitle className="text-2xl">Lost &amp; Found</CardTitle>
-          <CardDescription>
-            Log in to report a lost item, post a found one, or claim what&apos;s yours.
-          </CardDescription>
-        </CardHeader>
+  const inputClass = "h-11 bg-white dark:bg-[#17191D]";
 
-        <form onSubmit={handleLogin}>
-          <CardContent className="space-y-4">
+  return (
+    <div className="grid min-h-screen grid-rows-[auto_1fr] bg-[#EDEEF0] text-[#24272C] dark:bg-[#17191D] dark:text-zinc-100 md:grid-cols-2 md:grid-rows-1">
+      <div className="relative flex items-center overflow-hidden bg-gradient-to-br from-[#2B3038] via-[#2F4A52] to-[#0F766E] px-6 py-10 text-white md:justify-end md:px-14">
+        <div className="mx-auto w-full max-w-sm md:mx-0">
+          <HangingTags className="mb-6 flex md:absolute md:left-1/2 md:top-0 md:-translate-x-1/2" />
+          <h1 className={`${display.className} text-4xl font-extrabold tracking-tight md:text-6xl`}>
+            Lost and Found
+          </h1>
+          <p className="mt-3 text-zinc-200 md:text-lg">
+            Report a lost item, post a found one, or claim what&apos;s yours.
+          </p>
+        </div>
+      </div>
+
+      <main className="flex items-start justify-center bg-[radial-gradient(#C3C8CF_1.5px,transparent_1.5px)] p-4 py-8 [background-size:22px_22px] dark:bg-[radial-gradient(#33373F_1.5px,transparent_1.5px)] md:items-center md:p-10">
+        <div className="w-full max-w-sm rounded-2xl border border-t-[6px] border-zinc-200 border-t-[#0F766E] bg-white p-6 shadow-xl dark:border-zinc-800 dark:bg-[#212429] sm:p-8">
+          <h2 className={`${display.className} text-2xl font-semibold`}>Log in</h2>
+
+          <form onSubmit={handleLogin} className="mt-6 space-y-5">
             {error && (
               <div
                 role="alert"
-                className="p-3 text-sm text-red-500 bg-red-50 dark:bg-red-950/50 rounded-md border border-red-200 dark:border-red-900"
+                className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-200"
               >
                 {error}
               </div>
@@ -85,6 +115,7 @@ export default function LoginPage() {
                 id="username"
                 type="text"
                 autoComplete="username"
+                className={inputClass}
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 required
@@ -98,7 +129,7 @@ export default function LoginPage() {
                   id="password"
                   type={showPassword ? "text" : "password"}
                   autoComplete="current-password"
-                  className="pr-10"
+                  className={`${inputClass} pr-10`}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
@@ -106,28 +137,31 @@ export default function LoginPage() {
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
-                  className="absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground"
+                  className="absolute inset-y-0 right-0 flex items-center rounded-md px-3 text-zinc-500 focus-visible:outline-2 focus-visible:outline-[#0D9488] dark:text-zinc-400"
                   aria-label={showPassword ? "Hide password" : "Show password"}
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
             </div>
-          </CardContent>
 
-          <CardFooter className="mt-6 flex flex-col gap-4">
-            <Button type="submit" className="w-full" disabled={loading}>
-              {loading ? "Logging in..." : "Login"}
+            <Button
+              type="submit"
+              disabled={loading}
+              className="h-11 w-full disabled:opacity-80 bg-[#0F766E] font-semibold text-white hover:bg-[#115E59] dark:bg-[#2DD4BF] dark:text-[#042F2E] dark:hover:bg-[#5EEAD4]"
+            >
+              {loading ? "Logging in..." : "Log in"}
             </Button>
-            <p className="text-sm text-center text-muted-foreground">
-              New here?{" "}
-              <Link href={CONFIG.ROUTES.REGISTER} className="text-primary underline">
-                Create an account
-              </Link>
-            </p>
-          </CardFooter>
-        </form>
-      </Card>
+          </form>
+
+          <p className="mt-6 text-center text-sm text-zinc-600 dark:text-zinc-400">
+            New here?{" "}
+            <Link href={CONFIG.ROUTES.REGISTER} className="font-semibold text-[#0F766E] underline dark:text-[#5EEAD4]">
+              Create an account
+            </Link>
+          </p>
+        </div>
+      </main>
     </div>
   );
 }

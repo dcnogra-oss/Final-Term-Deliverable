@@ -3,7 +3,21 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Eye, LogOut, Pencil, Plus, RefreshCw, Trash2, X } from "lucide-react";
+import { Outfit } from "next/font/google";
+import {
+  Eye,
+  Headphones,
+  KeyRound,
+  LogOut,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Search,
+  Trash2,
+  Umbrella,
+  Wallet,
+  X,
+} from "lucide-react";
 import { useAuthGuard } from "@/hooks/useAuthGuard";
 import { apiClient } from "@/lib/api";
 import { clearTokens, getUserId } from "@/lib/auth";
@@ -12,21 +26,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+
+const display = Outfit({ subsets: ["latin"], weight: ["600", "800"] });
 
 // One entry per tab. Change names here if your backend uses different ones.
 const RESOURCES = {
@@ -40,6 +41,9 @@ const RESOURCES = {
     userKey: "user_id",
     userLabel: "Reported By (User ID)",
     defaultStatus: "lost",
+    addLabel: "Report lost item",
+    statuses: ["lost", "found", "claimed"],
+    tag: "bg-[#0F766E] text-white",
   },
   found: {
     title: "Found Items",
@@ -51,6 +55,9 @@ const RESOURCES = {
     userKey: "found_by",
     userLabel: "Found By (User ID)",
     defaultStatus: "unclaimed",
+    addLabel: "Log found item",
+    statuses: ["unclaimed", "claimed", "returned"],
+    tag: "bg-[#0F766E] text-white",
   },
 } as const;
 
@@ -141,9 +148,131 @@ const getErrorMessage = (err: unknown, fallback: string): string => {
   return fallback;
 };
 
+// "2026-12-14" -> "Dec 14, 2026" (built from parts so the day never shifts)
+const formatDate = (value?: string | null): string => {
+  const iso = toDateInput(value);
+  if (!iso) return "";
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+};
+
+// One teal tint for every status; the label says which is which
+const statusStyle =
+  "border border-teal-200 bg-teal-50 text-teal-800 dark:border-teal-800 dark:bg-teal-950 dark:text-teal-200";
+
+
+// Claim tags hanging on strings; they swing once when the page opens
+function HangingTags({ className }: { className: string }) {
+  const tags = [
+    { Icon: Umbrella, color: "bg-[#FF8A5B] text-[#3B1204]", string: "h-6" },
+    { Icon: KeyRound, color: "bg-[#FFC94D] text-[#3D2A00]", string: "h-12" },
+    { Icon: Headphones, color: "bg-[#5EEAD4] text-[#042F2E]", string: "h-8" },
+    { Icon: Wallet, color: "bg-[#C4B5FD] text-[#2E1065]", string: "h-14" },
+  ];
+  return (
+    <div aria-hidden="true" className={`pointer-events-none gap-4 ${className}`}>
+      <style>{`@keyframes tag-swing{0%{transform:rotate(9deg)}30%{transform:rotate(-6deg)}55%{transform:rotate(4deg)}80%{transform:rotate(-2deg)}100%{transform:rotate(0)}}`}</style>
+      {tags.map(({ Icon, color, string }, i) => (
+        <div
+          key={i}
+          className="flex origin-top flex-col items-center motion-safe:[animation:tag-swing_2.4s_ease-in-out]"
+        >
+          <span className={`w-px bg-white/50 ${string}`} />
+          <span
+            className={`flex h-20 w-14 flex-col items-center justify-between pb-3 pt-3 shadow-lg [clip-path:polygon(50%_0,100%_18%,100%_100%,0_100%,0_18%)] ${color}`}
+          >
+            <span className="h-2 w-2 rounded-full bg-[#2B3038]" />
+            <Icon className="h-7 w-7" />
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function StatusPill({ status }: { status: string }) {
+  return (
+    <span
+      className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${statusStyle}`}
+    >
+      {status || "N/A"}
+    </span>
+  );
+}
+
+// The record number, drawn as a paper claim tag with a punched hole
+function ClaimTag({ id, className }: { id: number; className: string }) {
+  return (
+    <span
+      className={`relative inline-flex h-9 min-w-[4.5rem] shrink-0 items-center justify-end pl-7 pr-3 text-sm font-bold tabular-nums [clip-path:polygon(14px_0,100%_0,100%_100%,14px_100%,0_50%)] ${className}`}
+    >
+      <span
+        aria-hidden="true"
+        className="absolute left-3 h-2 w-2 rounded-full bg-white dark:bg-[#212429]"
+      />
+      #{id}
+    </span>
+  );
+}
+
+// Side panel built on <dialog>, so focus trapping and Escape come for free
+function Drawer({
+  title,
+  onClose,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const dialog = ref.current;
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, []);
+
+  return (
+    <dialog
+      ref={ref}
+      aria-label={title}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onClose={() => {
+        if (!ref.current?.open) onClose();
+      }}
+      className="m-0 ml-auto h-dvh max-h-none w-full max-w-md overflow-y-auto bg-white p-0 text-[#24272C] shadow-2xl backdrop:bg-[#24272C]/50 dark:bg-[#212429] dark:text-zinc-100"
+    >
+      <div className="flex items-center justify-between gap-4 bg-[#24272C] px-6 py-5 text-white">
+        <h2 className={`${display.className} text-xl font-semibold`}>{title}</h2>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={onClose}
+          aria-label="Close panel"
+          className="text-white hover:bg-white/15 hover:text-white"
+        >
+          <X className="h-5 w-5" />
+        </Button>
+      </div>
+      <div className="p-6">{children}</div>
+    </dialog>
+  );
+}
+
 function ItemManager({ resource }: { resource: Resource }) {
   const { title, singular, endpoint, dateKey, dateLabel, userKey, userLabel } =
     resource;
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
 
   const emptyForm: FormState = {
     item_name: "",
@@ -345,276 +474,335 @@ function ItemManager({ resource }: { resource: Resource }) {
 
   const editingId = editing ? getItemId(editing, resource) : null;
 
+  // Search and status filter work on the records already loaded
+  const statusKey = (value?: string) => (value ?? "").trim().toLowerCase();
+  const statusOptions = Array.from(
+    new Set([...resource.statuses, ...items.map((i) => statusKey(i.status))])
+  ).filter(Boolean);
+  const countFor = (status: string) =>
+    items.filter((i) => statusKey(i.status) === status).length;
+  const needle = query.trim().toLowerCase();
+  const visible = items.filter(
+    (i) =>
+      (statusFilter === "all" || statusKey(i.status) === statusFilter) &&
+      `${i.item_name ?? ""} ${i.description ?? ""} #${getItemId(i, resource)}`
+        .toLowerCase()
+        .includes(needle)
+  );
+
+  const fieldClass = "bg-white dark:bg-[#17191D]";
+  const primaryClass =
+    "bg-[#0F766E] text-white hover:bg-[#115E59] dark:bg-[#2DD4BF] dark:text-[#042F2E] dark:hover:bg-[#5EEAD4]";
+
+  const errorBanner = error && (
+    <div
+      role="alert"
+      className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-200"
+    >
+      {error}
+    </div>
+  );
+
   return (
-    <div className="space-y-6">
-      {error && (
-        <div
-          role="alert"
-          className="p-3 text-sm text-red-600 bg-red-50 dark:bg-red-950/50 rounded-md border border-red-200 dark:border-red-900"
-        >
-          {error}
-        </div>
-      )}
+    <div className="space-y-4">
+      {!isFormOpen && errorBanner}
       {success && (
         <div
           role="status"
-          className="p-3 text-sm text-emerald-700 bg-emerald-50 dark:bg-emerald-950/50 rounded-md border border-emerald-200 dark:border-emerald-900"
+          className="rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200"
         >
           {success}
         </div>
       )}
 
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="relative flex-1">
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500"
+          />
+          <Input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search by name, description or #number"
+            aria-label={`Search ${title.toLowerCase()}`}
+            className={`h-10 pl-9 ${fieldClass}`}
+          />
+        </div>
+        <div className="flex gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={fetchItems}
+            disabled={loading}
+            aria-label="Refresh list"
+            className={`h-10 ${fieldClass}`}
+          >
+            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+          </Button>
+          <Button
+            type="button"
+            onClick={() => openForm(null)}
+            className={`h-10 flex-1 font-semibold ${primaryClass}`}
+          >
+            <Plus className="mr-2 h-4 w-4" />
+            {resource.addLabel}
+          </Button>
+        </div>
+      </div>
+
+      <div
+        className="grid grid-cols-2 gap-3 sm:grid-cols-4"
+        role="group"
+        aria-label="Filter by status"
+      >
+        {["all", ...statusOptions].map((status) => (
+          <button
+            key={status}
+            type="button"
+            aria-pressed={statusFilter === status}
+            onClick={() => setStatusFilter(status)}
+            className={`rounded-2xl border px-4 py-3 text-left shadow-md transition-transform focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0D9488] motion-safe:hover:-translate-y-1 ${
+              statusFilter === status
+                ? "border-[#0F766E] bg-[#0F766E] text-white"
+                : "border-teal-200 bg-white text-[#0F766E] hover:bg-teal-50 dark:border-teal-900 dark:bg-[#212429] dark:text-[#5EEAD4] dark:hover:bg-teal-950"
+            }`}
+          >
+            <span className={`${display.className} block text-3xl font-extrabold tabular-nums`}>
+              {status === "all" ? items.length : countFor(status)}
+            </span>
+            <span className="block text-sm font-semibold capitalize">
+              {status === "all" ? "All items" : status}
+            </span>
+          </button>
+        ))}
+      </div>
+
+      <section
+        aria-label={title}
+        className="overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-[#212429]"
+      >
+        {loading || visible.length === 0 ? (
+          <div className="px-6 py-14 text-center">
+            <p className={`${display.className} text-lg font-semibold`}>
+              {loading
+                ? "Loading..."
+                : items.length > 0
+                  ? "No matching items"
+                  : error
+                    ? "The list didn't load"
+                    : `No ${title.toLowerCase()} yet`}
+            </p>
+            {!loading && (
+              <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+                {items.length > 0
+                  ? "Try another search word or choose a different status."
+                  : error
+                    ? "Use the refresh button to try again."
+                    : `Select "${resource.addLabel}" to add the first one.`}
+              </p>
+            )}
+          </div>
+        ) : (
+          <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
+            {visible.map((item) => {
+              const id = getItemId(item, resource);
+              const isConfirming = confirmDeleteId === id;
+              const isDeleting = deletingId === id;
+
+              return (
+                <li
+                  key={id}
+                  className={`flex flex-col gap-3 border-l-[6px] border-l-[#0F766E] px-4 py-4 transition-colors hover:bg-teal-50 dark:hover:bg-white/5 sm:px-5 md:flex-row md:items-center`}
+                >
+                  <div className="flex min-w-0 flex-1 items-start gap-4">
+                    <ClaimTag id={id} className={resource.tag} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="break-words font-semibold">{item.item_name}</h3>
+                        <StatusPill status={item.status} />
+                      </div>
+                      <p className="truncate text-sm text-zinc-600 dark:text-zinc-400">
+                        {item.description}
+                      </p>
+                      <p className="text-sm text-zinc-600 dark:text-zinc-400">
+                        {dateLabel}: {formatDate(getItemDate(item, resource)) || "N/A"}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 justify-end gap-1">
+                    {isConfirming ? (
+                      <>
+                        <span className="self-center pr-2 text-sm font-medium">
+                          Delete this item?
+                        </span>
+                        <Button
+                          type="button"
+                          variant="destructive"
+                          size="sm"
+                          disabled={isDeleting}
+                          onClick={() => handleDelete(id)}
+                        >
+                          {isDeleting ? "Deleting..." : "Delete"}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={isDeleting}
+                          onClick={() => setConfirmDeleteId(null)}
+                        >
+                          Cancel
+                        </Button>
+                      </>
+                    ) : (
+                      <>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={viewingId === id || isDeleting}
+                          onClick={() => handleView(id)}
+                        >
+                          <Eye className="mr-1 h-4 w-4" />
+                          {viewingId === id ? "Loading..." : "View"}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={isDeleting}
+                          onClick={() => openForm(item)}
+                        >
+                          <Pencil className="mr-1 h-4 w-4" />
+                          Edit
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={isDeleting}
+                          onClick={() => setConfirmDeleteId(id)}
+                          className="text-rose-700 hover:bg-rose-50 hover:text-rose-800 dark:text-rose-300 dark:hover:bg-rose-950"
+                        >
+                          <Trash2 className="mr-1 h-4 w-4" />
+                          Delete
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
       {isFormOpen && (
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle>
-              {editingId !== null
-                ? `Update ${singular} #${editingId}`
-                : `New ${singular}`}
-            </CardTitle>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={closeForm}
-              aria-label="Close form"
-            >
-              <X className="w-4 h-4" />
-            </Button>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="item_name">Item Name</Label>
-                  <Input
-                    id="item_name"
-                    type="text"
-                    value={form.item_name}
-                    onChange={(e) => updateField("item_name", e.target.value)}
-                    required
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="date">{dateLabel}</Label>
-                  <Input
-                    id="date"
-                    type="date"
-                    value={form.date}
-                    onChange={(e) => updateField("date", e.target.value)}
-                    required
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="status">Status</Label>
-                  <Input
-                    id="status"
-                    type="text"
-                    value={form.status}
-                    onChange={(e) => updateField("status", e.target.value)}
-                    required
-                  />
-                </div>
-                <div className="space-y-2 md:col-span-2">
-                  <Label htmlFor="description">Description</Label>
-                  <Textarea
-                    id="description"
-                    rows={3}
-                    value={form.description}
-                    onChange={(e) => updateField("description", e.target.value)}
-                    required
-                  />
-                </div>
+        <Drawer
+          title={editingId !== null ? `Edit ${singular} #${editingId}` : resource.addLabel}
+          onClose={closeForm}
+        >
+          <form onSubmit={handleSubmit} className="space-y-5">
+            {errorBanner}
+            <div className="space-y-2">
+              <Label htmlFor="item_name">Item name</Label>
+              <Input
+                id="item_name"
+                type="text"
+                placeholder="Black umbrella"
+                value={form.item_name}
+                onChange={(e) => updateField("item_name", e.target.value)}
+                required
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="description">Description</Label>
+              <Textarea
+                id="description"
+                rows={4}
+                placeholder="Color, brand, marks, and where it was last seen"
+                value={form.description}
+                onChange={(e) => updateField("description", e.target.value)}
+                required
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="date">{dateLabel}</Label>
+              <Input
+                id="date"
+                type="date"
+                value={form.date}
+                onChange={(e) => updateField("date", e.target.value)}
+                required
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="status">Status</Label>
+              <Input
+                id="status"
+                type="text"
+                value={form.status}
+                onChange={(e) => updateField("status", e.target.value)}
+                required
+              />
+              <div className="flex flex-wrap gap-2">
+                {resource.statuses.map((status) => (
+                  <button
+                    key={status}
+                    type="button"
+                    onClick={() => updateField("status", status)}
+                    className={`rounded-full px-3 py-1 text-xs font-semibold capitalize focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D9488] ${statusStyle}`}
+                  >
+                    {status}
+                  </button>
+                ))}
               </div>
-              <div className="flex justify-end gap-2">
-                <Button type="button" variant="outline" onClick={closeForm}>
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={submitting}>
-                  {submitting
-                    ? "Saving..."
-                    : editingId !== null
-                      ? "Save Changes"
-                      : "Create"}
-                </Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button type="button" variant="outline" onClick={closeForm}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={submitting} className={primaryClass}>
+                {submitting
+                  ? "Saving..."
+                  : editingId !== null
+                    ? "Save changes"
+                    : resource.addLabel}
+              </Button>
+            </div>
+          </form>
+        </Drawer>
       )}
 
       {selected && (
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle>
-              {singular} Details (#{getItemId(selected, resource)})
-            </CardTitle>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={closeDetails}
-              aria-label="Close details"
-            >
-              <X className="w-4 h-4" />
-            </Button>
-          </CardHeader>
-          <CardContent className="grid grid-cols-2 md:grid-cols-3 gap-4 text-sm">
+        <Drawer title={`${singular} details`} onClose={closeDetails}>
+          <div className="flex items-center justify-between gap-3">
+            <ClaimTag id={getItemId(selected, resource)} className={resource.tag} />
+            <StatusPill status={selected.status} />
+          </div>
+          <h3 className={`${display.className} mt-4 break-words text-2xl font-semibold`}>
+            {displayValue(selected.item_name)}
+          </h3>
+          <p className="mt-2 whitespace-pre-wrap break-words text-zinc-700 dark:text-zinc-300">
+            {displayValue(selected.description)}
+          </p>
+          <dl className="mt-6 divide-y divide-dashed divide-zinc-300 border-y border-dashed border-zinc-300 text-sm dark:divide-zinc-700 dark:border-zinc-700">
             {[
-              { label: "Item Name", value: displayValue(selected.item_name) },
-              {
-                label: dateLabel,
-                value: displayValue(toDateInput(getItemDate(selected, resource))),
-              },
-              { label: "Status", value: displayValue(selected.status) },
-              {
-                label: userLabel,
-                value: displayValue(getItemUserId(selected, resource)),
-              },
-              {
-                label: "Created At",
-                value: displayValue(toDateInput(selected.created_at)),
-              },
-              {
-                label: "Description",
-                value: displayValue(selected.description),
-                className: "col-span-2 md:col-span-3 whitespace-pre-wrap",
-              },
-            ].map(({ label, value, className }) => (
-              <div key={label} className={className}>
-                <span className="text-muted-foreground block">{label}</span>
-                <span className="font-medium">{value}</span>
+              { label: dateLabel, value: formatDate(getItemDate(selected, resource)) },
+              { label: userLabel, value: getItemUserId(selected, resource) },
+              { label: "Created At", value: formatDate(selected.created_at) },
+            ].map(({ label, value }) => (
+              <div key={label} className="flex justify-between gap-4 py-3">
+                <dt className="text-zinc-600 dark:text-zinc-400">{label}</dt>
+                <dd className="text-right font-semibold">{displayValue(value)}</dd>
               </div>
             ))}
-          </CardContent>
-        </Card>
+          </dl>
+        </Drawer>
       )}
-
-      <Card>
-        <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <CardTitle>{title}</CardTitle>
-            <CardDescription>Records from GET {endpoint}</CardDescription>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={fetchItems}
-              disabled={loading}
-            >
-              <RefreshCw
-                className={`w-4 h-4 mr-2 ${loading ? "animate-spin" : ""}`}
-              />
-              Refresh
-            </Button>
-            <Button type="button" onClick={() => openForm(null)}>
-              <Plus className="w-4 h-4 mr-2" />
-              Add {singular}
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <div className="rounded-md border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>ID</TableHead>
-                  <TableHead>Item Name</TableHead>
-                  <TableHead>{dateLabel}</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {loading || items.length === 0 ? (
-                  <TableRow>
-                    <TableCell
-                      colSpan={5}
-                      className="h-24 text-center text-muted-foreground"
-                    >
-                      {loading ? "Loading..." : "No records found."}
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  items.map((item) => {
-                    const id = getItemId(item, resource);
-                    const isConfirming = confirmDeleteId === id;
-                    const isDeleting = deletingId === id;
-
-                    return (
-                      <TableRow key={id}>
-                        <TableCell className="font-medium">{id}</TableCell>
-                        <TableCell>{item.item_name}</TableCell>
-                        <TableCell>
-                          {toDateInput(getItemDate(item, resource)) || "-"}
-                        </TableCell>
-                        <TableCell>{item.status}</TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex justify-end gap-2">
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              disabled={viewingId === id || isDeleting}
-                              onClick={() => handleView(id)}
-                            >
-                              <Eye className="w-4 h-4 mr-1" />
-                              {viewingId === id ? "Loading..." : "Read"}
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="secondary"
-                              size="sm"
-                              disabled={isDeleting}
-                              onClick={() => openForm(item)}
-                            >
-                              <Pencil className="w-4 h-4 mr-1" />
-                              Update
-                            </Button>
-                            {isConfirming ? (
-                              <>
-                                <Button
-                                  type="button"
-                                  variant="destructive"
-                                  size="sm"
-                                  disabled={isDeleting}
-                                  onClick={() => handleDelete(id)}
-                                >
-                                  {isDeleting ? "Deleting..." : "Confirm"}
-                                </Button>
-                                <Button
-                                  type="button"
-                                  variant="outline"
-                                  size="sm"
-                                  disabled={isDeleting}
-                                  onClick={() => setConfirmDeleteId(null)}
-                                >
-                                  Cancel
-                                </Button>
-                              </>
-                            ) : (
-                              <Button
-                                type="button"
-                                variant="destructive"
-                                size="sm"
-                                onClick={() => setConfirmDeleteId(id)}
-                              >
-                                <Trash2 className="w-4 h-4 mr-1" />
-                                Delete
-                              </Button>
-                            )}
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })
-                )}
-              </TableBody>
-            </Table>
-          </div>
-        </CardContent>
-      </Card>
     </div>
   );
 }
@@ -638,37 +826,52 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="min-h-screen p-6 md:p-8 bg-background">
-      <div className="max-w-5xl mx-auto space-y-6">
-        <header className="flex justify-between items-center border-b pb-4">
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight">Lost and Found</h1>
-            <p className="text-sm text-muted-foreground">
-              Manage lost and found items
-            </p>
-          </div>
-          <Button type="button" variant="destructive" onClick={handleLogout}>
-            <LogOut className="w-4 h-4 mr-2" />
-            Logout
-          </Button>
-        </header>
-
-        <div className="flex gap-2">
-          {(Object.keys(RESOURCES) as ResourceKey[]).map((key) => (
+    <div className="min-h-screen bg-[#EDEEF0] text-[#24272C] dark:bg-[#17191D] dark:text-zinc-100">
+      <header className="relative overflow-hidden bg-gradient-to-br from-[#2B3038] via-[#2F4A52] to-[#0F766E] text-white">
+        <HangingTags className="absolute right-[max(11rem,calc(50%-19rem))] top-0 hidden lg:flex" />
+        <div className="relative mx-auto max-w-5xl px-4 pt-8 md:px-8">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h1 className={`${display.className} text-4xl font-extrabold tracking-tight md:text-5xl`}>
+                Lost and Found
+              </h1>
+              <p className="mt-1 font-medium">Report, track and return belongings.</p>
+            </div>
             <Button
-              key={key}
               type="button"
-              variant={tab === key ? "default" : "outline"}
-              onClick={() => setTab(key)}
+              variant="ghost"
+              onClick={handleLogout}
+              className="shrink-0 whitespace-nowrap text-white hover:bg-white/10 hover:text-white"
             >
-              {RESOURCES[key].title}
+              <LogOut className="mr-2 h-4 w-4" />
+              Log out
             </Button>
-          ))}
-        </div>
+          </div>
 
-        {/* key resets the form and messages when switching tabs */}
+          <nav className="mt-6 flex gap-1" aria-label="Item lists">
+            {(Object.keys(RESOURCES) as ResourceKey[]).map((key) => (
+              <button
+                key={key}
+                type="button"
+                aria-current={tab === key ? "page" : undefined}
+                onClick={() => setTab(key)}
+                className={`${display.className} rounded-t-xl px-5 py-3 text-base font-semibold focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-[#5EEAD4] ${
+                  tab === key
+                    ? "bg-[#EDEEF0] text-[#24272C] shadow-[inset_0_4px_0_#14B8A6] dark:bg-[#17191D] dark:text-zinc-100"
+                    : "hover:bg-white/10"
+                }`}
+              >
+                {RESOURCES[key].title}
+              </button>
+            ))}
+          </nav>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-5xl px-4 py-6 md:px-8">
+        {/* key resets the form, filters and messages when switching tabs */}
         <ItemManager key={tab} resource={RESOURCES[tab]} />
-      </div>
+      </main>
     </div>
   );
 }
