@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Outfit } from "next/font/google";
@@ -14,6 +14,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 const display = Outfit({ subsets: ["latin"], weight: ["600", "800"] });
+
+// Stop waiting if the server never answers
+const LOGIN_TIMEOUT_MS = 90_000;
 
 interface LoginResponse {
   accessToken: string;
@@ -58,23 +61,58 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  if (isChecking) return null;
+  // Empty the form whenever this page is left, so nothing is there after logout
+  useLayoutEffect(() => {
+    return () => {
+      setUsername("");
+      setPassword("");
+      setShowPassword(false);
+      setError("");
+    };
+  }, []);
+
+  // Show something on reload instead of a blank page
+  if (isChecking) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#EDEEF0] text-sm text-zinc-600 dark:bg-[#17191D] dark:text-zinc-400">
+        Checking your session...
+      </div>
+    );
+  }
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    setShowPassword(false);
     setLoading(true);
 
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
     try {
-      const data = await apiClient<LoginResponse>("/auth/login", {
-        method: "POST",
-        body: JSON.stringify({ username: username.trim(), password }),
+      const timeout = new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error("The server took too long to respond. Please try again.")),
+          LOGIN_TIMEOUT_MS
+        );
       });
 
+      const data = await Promise.race([
+        apiClient<LoginResponse>("/auth/login", {
+          method: "POST",
+          body: JSON.stringify({ username: username.trim(), password }),
+        }),
+        timeout,
+      ]);
+
       setTokens(data.accessToken, data.refreshToken);
+      setUsername("");
+      setPassword("");
       router.push(CONFIG.ROUTES.DASHBOARD);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Login failed. Please try again.");
+    } finally {
+      // Always re-enable the button, even if this page is kept open in the background
+      clearTimeout(timer);
       setLoading(false);
     }
   };
@@ -99,7 +137,7 @@ export default function LoginPage() {
         <div className="w-full max-w-sm rounded-2xl border border-t-[6px] border-zinc-200 border-t-[#0F766E] bg-white p-6 shadow-xl dark:border-zinc-800 dark:bg-[#212429] sm:p-8">
           <h2 className={`${display.className} text-2xl font-semibold`}>Log in</h2>
 
-          <form onSubmit={handleLogin} className="mt-6 space-y-5">
+          <form onSubmit={handleLogin} autoComplete="off" className="mt-6 space-y-5">
             {error && (
               <div
                 role="alert"
@@ -114,7 +152,7 @@ export default function LoginPage() {
               <Input
                 id="username"
                 type="text"
-                autoComplete="username"
+                autoComplete="off"
                 className={inputClass}
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
@@ -128,8 +166,8 @@ export default function LoginPage() {
                 <Input
                   id="password"
                   type={showPassword ? "text" : "password"}
-                  autoComplete="current-password"
-                  className={`${inputClass} pr-10`}
+                  autoComplete="new-password"
+                  className={`${inputClass} pr-11 [&::-ms-clear]:hidden [&::-ms-reveal]:hidden`}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
@@ -137,10 +175,11 @@ export default function LoginPage() {
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
-                  className="absolute inset-y-0 right-0 flex items-center rounded-md px-3 text-zinc-500 focus-visible:outline-2 focus-visible:outline-[#0D9488] dark:text-zinc-400"
+                  className="absolute inset-y-0 right-0 z-10 flex cursor-pointer items-center rounded-md px-3 text-zinc-500 focus-visible:outline-2 focus-visible:outline-[#0D9488] dark:text-zinc-400"
                   aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-pressed={showPassword}
                 >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  {showPassword ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
                 </button>
               </div>
             </div>
