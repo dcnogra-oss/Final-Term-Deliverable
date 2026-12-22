@@ -4,7 +4,19 @@ import { useLayoutEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Outfit } from "next/font/google";
-import { Headphones, KeyRound, Umbrella, Wallet } from "lucide-react";
+import {
+  Backpack,
+  Check,
+  Glasses,
+  Headphones,
+  KeyRound,
+  Lock,
+  Smartphone,
+  Umbrella,
+  User,
+  Wallet,
+  Watch,
+} from "lucide-react";
 import { useAuthGuard } from "@/hooks/useAuthGuard";
 import { apiClient } from "@/lib/api";
 import { CONFIG } from "@/lib/config";
@@ -28,25 +40,25 @@ const EMPTY_FORM: Record<FieldName, string> = {
   confirmPassword: "",
 };
 
-// Claim tags hanging on strings; they swing once when the page opens
-function HangingTags({ className }: { className: string }) {
+// Small item tags hanging on either side of the logo
+function HangingTags() {
   const tags = [
-    { Icon: Umbrella, color: "bg-[#FF8A5B] text-[#3B1204]", string: "h-6" },
-    { Icon: KeyRound, color: "bg-[#FFC94D] text-[#3D2A00]", string: "h-12" },
-    { Icon: Headphones, color: "bg-[#5EEAD4] text-[#042F2E]", string: "h-8" },
-    { Icon: Wallet, color: "bg-[#C4B5FD] text-[#2E1065]", string: "h-14" },
+    { Icon: Umbrella, color: "bg-[#FF8A5B] text-[#3B1204]", string: "h-20", spot: "left-5 hidden lg:flex" },
+    { Icon: KeyRound, color: "bg-[#FFC94D] text-[#3D2A00]", string: "h-[22rem]", spot: "left-24 hidden xl:flex" },
+    { Icon: Headphones, color: "bg-[#99F6E4] text-[#042F2E]", string: "h-[17rem]", spot: "right-24 hidden xl:flex" },
+    { Icon: Wallet, color: "bg-[#C4B5FD] text-[#2E1065]", string: "h-32", spot: "right-5 hidden lg:flex" },
   ];
   return (
-    <div aria-hidden="true" className={`pointer-events-none gap-4 ${className}`}>
-      <style>{`@keyframes tag-swing{0%{transform:rotate(9deg)}30%{transform:rotate(-6deg)}55%{transform:rotate(4deg)}80%{transform:rotate(-2deg)}100%{transform:rotate(0)}}`}</style>
-      {tags.map(({ Icon, color, string }, i) => (
+    <div aria-hidden="true">
+      <style>{`@keyframes tag-swing{0%{transform:rotate(7deg)}30%{transform:rotate(-5deg)}55%{transform:rotate(3deg)}80%{transform:rotate(-1deg)}100%{transform:rotate(0)}}`}</style>
+      {tags.map(({ Icon, color, string, spot }) => (
         <div
-          key={i}
-          className="flex origin-top flex-col items-center motion-safe:[animation:tag-swing_2.4s_ease-in-out]"
+          key={spot}
+          className={`pointer-events-none absolute top-0 origin-top flex-col items-center motion-safe:[animation:tag-swing_2.8s_ease-in-out] ${spot}`}
         >
-          <span className={`w-px bg-white/50 ${string}`} />
+          <span className={`w-px bg-white/40 ${string}`} />
           <span
-            className={`flex h-20 w-14 flex-col items-center justify-between pb-3 pt-3 shadow-lg [clip-path:polygon(50%_0,100%_18%,100%_100%,0_100%,0_18%)] ${color}`}
+            className={`flex h-20 w-14 flex-col items-center justify-between py-3 [clip-path:polygon(50%_0,100%_18%,100%_100%,0_100%,0_18%)] ${color}`}
           >
             <span className="h-2 w-2 rounded-full bg-[#2B3038]" />
             <Icon className="h-7 w-7" />
@@ -69,6 +81,70 @@ function LoadingOverlay({ label }: { label: string }) {
         className="h-14 w-14 animate-spin rounded-full border-4 border-white/25 border-t-[#5EEAD4]"
       />
       <p className="text-lg font-semibold">{label}</p>
+    </div>
+  );
+}
+
+// The logo: the claim tag from the app icon, with the name written on it
+function LogoTag() {
+  return (
+    <div className="relative origin-top motion-safe:[animation:tag-swing_2.4s_ease-in-out]">
+      {/* soft glow behind the tag */}
+      <span aria-hidden="true" className="absolute -inset-10 rounded-full bg-[#5EEAD4]/25 blur-3xl" />
+      {/* coral string running up to the top of the panel */}
+      <span aria-hidden="true" className="absolute bottom-[calc(100%-3rem)] left-1/2 z-10 h-[100vh] w-1.5 -translate-x-1/2 rounded-full bg-[#FF8A5B]" />
+
+      <div className="relative drop-shadow-2xl">
+        <div className="relative flex h-80 w-60 flex-col items-center bg-gradient-to-b from-[#8CF5E4] to-[#3FD5C1] pb-7 text-[#1F2A33] [clip-path:polygon(50%_0,100%_18%,100%_100%,0_100%,0_18%)] md:h-[27rem] md:w-80">
+          {/* stitched edge */}
+          <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
+            <path d="M50 3 L95.5 19.5 V97 H4.5 V19.5 Z" fill="none" stroke="#1F2A33" strokeOpacity="0.35" strokeWidth="2" strokeDasharray="7 6" vectorEffect="non-scaling-stroke" />
+          </svg>
+
+          {/* metal eyelet */}
+          <span aria-hidden="true" className="mt-8 h-9 w-9 shrink-0 rounded-full border-[6px] border-white bg-[#2B3038] md:mt-10" />
+
+          <h1 className={`${display.className} my-auto text-center text-6xl font-extrabold leading-none tracking-tight md:text-8xl`}>
+            Lost
+            <span className="my-1 flex items-center justify-center gap-3 text-2xl font-semibold tracking-normal md:text-3xl">
+              <span aria-hidden="true" className="h-0.5 w-8 bg-current opacity-40" />
+              and
+              <span aria-hidden="true" className="h-0.5 w-8 bg-current opacity-40" />
+            </span>
+            Found
+          </h1>
+
+          <span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#1F2A33] text-[#8CF5E4] md:h-16 md:w-16">
+            <Check strokeWidth={4} className="h-7 w-7 md:h-9 md:w-9" />
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Soft color washes and faint lost belongings behind the form
+function FormBackdrop() {
+  const items = [
+    { Icon: Glasses, spot: "left-[8%] top-[12%] -rotate-12" },
+    { Icon: Umbrella, spot: "right-[9%] top-[9%] rotate-12" },
+    { Icon: Watch, spot: "left-[5%] top-[46%] rotate-6" },
+    { Icon: Backpack, spot: "right-[6%] top-[42%] -rotate-6" },
+    { Icon: KeyRound, spot: "left-[11%] bottom-[9%] rotate-12" },
+    { Icon: Smartphone, spot: "right-[11%] bottom-[11%] -rotate-12" },
+  ];
+  return (
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+      <span className="absolute -right-24 -top-24 h-80 w-80 rounded-full bg-[#5EEAD4]/35 blur-3xl" />
+      <span className="absolute -bottom-24 -left-24 h-80 w-80 rounded-full bg-[#FF8A5B]/25 blur-3xl" />
+      <span className="absolute -bottom-10 right-1/4 h-56 w-56 rounded-full bg-[#FFC94D]/25 blur-3xl" />
+      {items.map(({ Icon, spot }) => (
+        <Icon
+          key={spot}
+          strokeWidth={1.5}
+          className={`absolute hidden h-14 w-14 text-[#0F766E] opacity-20 dark:text-[#5EEAD4] sm:block ${spot}`}
+        />
+      ))}
     </div>
   );
 }
@@ -132,25 +208,30 @@ export default function RegisterPage() {
 
   return (
     <div className="grid min-h-screen grid-rows-[auto_1fr] bg-[#EDEEF0] text-[#24272C] dark:bg-[#17191D] dark:text-zinc-100 md:grid-cols-2 md:grid-rows-1">
-      <div className="relative flex items-center overflow-hidden bg-gradient-to-br from-[#2B3038] via-[#2F4A52] to-[#0F766E] px-6 py-10 text-white md:justify-end md:px-14">
-        <div className="mx-auto w-full max-w-sm md:mx-0">
-          <HangingTags className="mb-6 flex md:absolute md:left-1/2 md:top-0 md:-translate-x-1/2" />
-          <h1 className={`${display.className} text-4xl font-extrabold tracking-tight md:text-6xl`}>
-            Lost and Found
-          </h1>
-          <p className="mt-3 text-zinc-200 md:text-lg">
-            Create an account to report lost items, post found items, and help return them to their owners.
-          </p>
+      <div className="relative flex flex-col overflow-hidden bg-gradient-to-br from-[#2B3038] via-[#2F4A52] to-[#0F766E] px-6 py-8 text-white md:px-12">
+        <div aria-hidden="true" className="absolute -bottom-40 -right-32 h-[28rem] w-[28rem] rounded-full border-[56px] border-white/5" />
+        <HangingTags />
+
+        <div className="relative flex flex-1 items-center justify-center pb-2 pt-10 md:py-10">
+          <LogoTag />
         </div>
       </div>
 
       {loading && <LoadingOverlay label="Creating your account..." />}
 
-      <main className="flex items-start justify-center bg-[radial-gradient(#C3C8CF_1.5px,transparent_1.5px)] p-4 py-8 [background-size:22px_22px] dark:bg-[radial-gradient(#33373F_1.5px,transparent_1.5px)] md:items-center md:p-10">
-        <div className="w-full max-w-sm rounded-2xl border border-t-[6px] border-zinc-200 border-t-[#0F766E] bg-white p-6 shadow-xl dark:border-zinc-800 dark:bg-[#212429] sm:p-8">
-          <h2 className={`${display.className} text-2xl font-semibold`}>Create account</h2>
+      <main className="relative flex items-start justify-center overflow-hidden bg-[radial-gradient(#C3C8CF_1.5px,transparent_1.5px)] p-4 pb-10 pt-16 [background-size:22px_22px] dark:bg-[radial-gradient(#33373F_1.5px,transparent_1.5px)] md:items-center md:p-10">
+        <FormBackdrop />
 
-          <form onSubmit={handleRegister} className="mt-6 space-y-5">
+        <div className="relative w-full max-w-sm rounded-[2rem] border border-zinc-200 bg-white px-6 pb-8 pt-16 shadow-2xl shadow-teal-900/15 dark:border-zinc-800 dark:bg-[#212429] sm:px-9">
+          {/* the form is a tag too: string, eyelet and stitched edge */}
+          <span aria-hidden="true" className="absolute bottom-[calc(100%-2rem)] left-1/2 z-10 h-[100vh] w-1.5 -translate-x-1/2 rounded-full bg-[#FF8A5B]" />
+          <span aria-hidden="true" className="absolute left-1/2 top-4 h-8 w-8 -translate-x-1/2 rounded-full border-[6px] border-[#0F766E] bg-[#EDEEF0] dark:bg-[#17191D]" />
+          <span aria-hidden="true" className="pointer-events-none absolute inset-2.5 rounded-[1.5rem] border-2 border-dashed border-teal-700/20 dark:border-teal-300/20" />
+
+          <h2 className={`${display.className} relative text-center text-3xl font-semibold`}>Create account</h2>
+          <p className="relative mt-1 text-center text-sm text-zinc-600 dark:text-zinc-400">It only takes a username and password.</p>
+
+          <form onSubmit={handleRegister} className="relative mt-6 space-y-5">
             {error && (
               <div
                 role="alert"
@@ -163,17 +244,24 @@ export default function RegisterPage() {
             {FIELDS.map((field) => (
               <div key={field.id} className="space-y-2">
                 <Label htmlFor={field.id}>{field.label}</Label>
+                <div className="relative">
+                  {field.type === "password" ? (
+                    <Lock aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+                  ) : (
+                    <User aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+                  )}
                 <Input
                   id={field.id}
                   name={field.id}
                   type={field.type}
                   autoComplete={field.autoComplete}
                   minLength={field.type === "password" ? 8 : undefined}
-                  className={inputClass}
+                  className={`${inputClass} pl-9`}
                   value={form[field.id]}
                   onChange={handleChange}
                   required
                 />
+                </div>
                 {field.id === "password" && (
                   <p className="text-sm text-zinc-600 dark:text-zinc-400">
                     Use at least 8 characters.
@@ -191,7 +279,7 @@ export default function RegisterPage() {
             </Button>
           </form>
 
-          <p className="mt-6 text-center text-sm text-zinc-600 dark:text-zinc-400">
+          <p className="relative mt-6 text-center text-sm text-zinc-600 dark:text-zinc-400">
             Already have an account?{" "}
             <Link href={CONFIG.ROUTES.LOGIN} className="font-semibold text-[#0F766E] underline dark:text-[#5EEAD4]">
               Log in
