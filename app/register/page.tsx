@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Outfit } from "next/font/google";
@@ -57,12 +57,37 @@ function HangingTags({ className }: { className: string }) {
   );
 }
 
+// Full-screen spinner that also blocks clicks while we wait
+function LoadingOverlay({ label }: { label: string }) {
+  return (
+    <div
+      role="status"
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-[#2B3038]/85 text-white"
+    >
+      <span
+        aria-hidden="true"
+        className="h-14 w-14 animate-spin rounded-full border-4 border-white/25 border-t-[#5EEAD4]"
+      />
+      <p className="text-lg font-semibold">{label}</p>
+    </div>
+  );
+}
+
 export default function RegisterPage() {
   const router = useRouter();
   const { isChecking } = useAuthGuard({ requireAuth: false });
   const [form, setForm] = useState(EMPTY_FORM);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  // Empty the form and stop the spinner whenever this page is left
+  useLayoutEffect(() => {
+    return () => {
+      setForm(EMPTY_FORM);
+      setError("");
+      setLoading(false);
+    };
+  }, []);
 
   if (isChecking) return null;
 
@@ -91,12 +116,14 @@ export default function RegisterPage() {
         }),
       });
 
+      setForm(EMPTY_FORM);
       router.push(CONFIG.ROUTES.LOGIN);
+      // The spinner stays until the login page opens; this is only a fallback
+      setTimeout(() => setLoading(false), 10_000);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Registration failed. Please try again."
       );
-    } finally {
       setLoading(false);
     }
   };
@@ -116,6 +143,8 @@ export default function RegisterPage() {
           </p>
         </div>
       </div>
+
+      {loading && <LoadingOverlay label="Creating your account..." />}
 
       <main className="flex items-start justify-center bg-[radial-gradient(#C3C8CF_1.5px,transparent_1.5px)] p-4 py-8 [background-size:22px_22px] dark:bg-[radial-gradient(#33373F_1.5px,transparent_1.5px)] md:items-center md:p-10">
         <div className="w-full max-w-sm rounded-2xl border border-t-[6px] border-zinc-200 border-t-[#0F766E] bg-white p-6 shadow-xl dark:border-zinc-800 dark:bg-[#212429] sm:p-8">

@@ -1,7 +1,7 @@
 "use client";
 // app/dashboard/page.tsx
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Outfit } from "next/font/google";
 import {
@@ -807,14 +807,37 @@ function ItemManager({ resource }: { resource: Resource }) {
   );
 }
 
+// Full-screen spinner that also blocks clicks while we wait
+function LoadingOverlay({ label }: { label: string }) {
+  return (
+    <div
+      role="status"
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-[#2B3038]/85 text-white"
+    >
+      <span
+        aria-hidden="true"
+        className="h-14 w-14 animate-spin rounded-full border-4 border-white/25 border-t-[#5EEAD4]"
+      />
+      <p className="text-lg font-semibold">{label}</p>
+    </div>
+  );
+}
+
 export default function DashboardPage() {
   const router = useRouter();
   const { isChecking } = useAuthGuard({ requireAuth: true });
   const [tab, setTab] = useState<ResourceKey>("lost");
 
+  const [loggingOut, setLoggingOut] = useState(false);
+  useLayoutEffect(() => () => setLoggingOut(false), []);
+
   const handleLogout = () => {
-    clearTokens();
-    router.push(CONFIG.ROUTES.LOGIN);
+    setLoggingOut(true);
+    // Logging out is instant, so pause briefly to let the spinner be seen
+    setTimeout(() => {
+      clearTokens();
+      router.push(CONFIG.ROUTES.LOGIN);
+    }, 800);
   };
 
   if (isChecking) {
@@ -867,6 +890,8 @@ export default function DashboardPage() {
           </nav>
         </div>
       </header>
+
+      {loggingOut && <LoadingOverlay label="Logging out..." />}
 
       <main className="mx-auto max-w-5xl px-4 py-6 md:px-8">
         {/* key resets the form, filters and messages when switching tabs */}

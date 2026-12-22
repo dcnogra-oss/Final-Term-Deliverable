@@ -52,6 +52,22 @@ function HangingTags({ className }: { className: string }) {
   );
 }
 
+// Full-screen spinner that also blocks clicks while we wait
+function LoadingOverlay({ label }: { label: string }) {
+  return (
+    <div
+      role="status"
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-[#2B3038]/85 text-white"
+    >
+      <span
+        aria-hidden="true"
+        className="h-14 w-14 animate-spin rounded-full border-4 border-white/25 border-t-[#5EEAD4]"
+      />
+      <p className="text-lg font-semibold">{label}</p>
+    </div>
+  );
+}
+
 export default function LoginPage() {
   const router = useRouter();
   const { isChecking } = useAuthGuard({ requireAuth: false });
@@ -68,6 +84,7 @@ export default function LoginPage() {
       setPassword("");
       setShowPassword(false);
       setError("");
+      setLoading(false);
     };
   }, []);
 
@@ -108,12 +125,13 @@ export default function LoginPage() {
       setUsername("");
       setPassword("");
       router.push(CONFIG.ROUTES.DASHBOARD);
+      // The spinner stays until the dashboard opens; this is only a fallback
+      setTimeout(() => setLoading(false), 10_000);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Login failed. Please try again.");
-    } finally {
-      // Always re-enable the button, even if this page is kept open in the background
-      clearTimeout(timer);
       setLoading(false);
+    } finally {
+      clearTimeout(timer);
     }
   };
 
@@ -132,6 +150,8 @@ export default function LoginPage() {
           </p>
         </div>
       </div>
+
+      {loading && <LoadingOverlay label="Logging you in..." />}
 
       <main className="flex items-start justify-center bg-[radial-gradient(#C3C8CF_1.5px,transparent_1.5px)] p-4 py-8 [background-size:22px_22px] dark:bg-[radial-gradient(#33373F_1.5px,transparent_1.5px)] md:items-center md:p-10">
         <div className="w-full max-w-sm rounded-2xl border border-t-[6px] border-zinc-200 border-t-[#0F766E] bg-white p-6 shadow-xl dark:border-zinc-800 dark:bg-[#212429] sm:p-8">
