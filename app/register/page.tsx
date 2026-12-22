@@ -19,10 +19,7 @@ import {
 } from "@/components/ui/card";
 
 const FIELDS = [
-  { id: "fullName", label: "Full name", type: "text", autoComplete: "name" },
   { id: "username", label: "Username", type: "text", autoComplete: "username" },
-  { id: "email", label: "Email", type: "email", autoComplete: "email" },
-  { id: "contactNumber", label: "Contact number", type: "tel", autoComplete: "tel" },
   { id: "password", label: "Password", type: "password", autoComplete: "new-password" },
   { id: "confirmPassword", label: "Confirm password", type: "password", autoComplete: "new-password" },
 ] as const;
@@ -30,10 +27,7 @@ const FIELDS = [
 type FieldName = (typeof FIELDS)[number]["id"];
 
 const EMPTY_FORM: Record<FieldName, string> = {
-  fullName: "",
   username: "",
-  email: "",
-  contactNumber: "",
   password: "",
   confirmPassword: "",
 };
@@ -67,10 +61,7 @@ export default function RegisterPage() {
       await apiClient("/auth/register", {
         method: "POST",
         body: JSON.stringify({
-          fullName: form.fullName.trim(),
           username: form.username.trim(),
-          email: form.email.trim(),
-          contactNumber: form.contactNumber.trim(),
           password: form.password,
         }),
       });
