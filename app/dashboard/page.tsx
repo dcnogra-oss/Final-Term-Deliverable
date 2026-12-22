@@ -219,8 +219,8 @@ function ClaimTag({ id, className }: { id: number; className: string }) {
   );
 }
 
-// Side panel built on <dialog>, so focus trapping and Escape come for free
-function Drawer({
+// Centered popup built on <dialog>, so focus trapping and Escape come for free
+function Modal({
   title,
   onClose,
   children,
@@ -234,6 +234,8 @@ function Drawer({
   useEffect(() => {
     const dialog = ref.current;
     dialog?.showModal();
+    // Start in the first field so typing can begin right away
+    dialog?.querySelector("input")?.focus();
     return () => dialog?.close();
   }, []);
 
@@ -248,7 +250,7 @@ function Drawer({
       onClose={() => {
         if (!ref.current?.open) onClose();
       }}
-      className="m-0 ml-auto h-dvh max-h-none w-full max-w-md overflow-y-auto bg-white p-0 text-[#24272C] shadow-2xl backdrop:bg-[#24272C]/50 dark:bg-[#212429] dark:text-zinc-100"
+      className="m-auto h-fit max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-2xl bg-white p-0 text-[#24272C] shadow-2xl backdrop:bg-[#24272C]/50 dark:bg-[#212429] dark:text-zinc-100"
     >
       <div className="flex items-center justify-between gap-4 bg-[#24272C] px-6 py-5 text-white">
         <h2 className={`${display.className} text-xl font-semibold`}>{title}</h2>
@@ -257,7 +259,7 @@ function Drawer({
           variant="ghost"
           size="icon"
           onClick={onClose}
-          aria-label="Close panel"
+          aria-label="Close window"
           className="text-white hover:bg-white/15 hover:text-white"
         >
           <X className="h-5 w-5" />
@@ -701,7 +703,7 @@ function ItemManager({ resource }: { resource: Resource }) {
       </section>
 
       {isFormOpen && (
-        <Drawer
+        <Modal
           title={editingId !== null ? `Edit ${singular} #${editingId}` : resource.addLabel}
           onClose={closeForm}
         >
@@ -774,11 +776,11 @@ function ItemManager({ resource }: { resource: Resource }) {
               </Button>
             </div>
           </form>
-        </Drawer>
+        </Modal>
       )}
 
       {selected && (
-        <Drawer title={`${singular} details`} onClose={closeDetails}>
+        <Modal title={`${singular} details`} onClose={closeDetails}>
           <div className="flex items-center justify-between gap-3">
             <ClaimTag id={getItemId(selected, resource)} className={resource.tag} />
             <StatusPill status={selected.status} />
@@ -801,7 +803,7 @@ function ItemManager({ resource }: { resource: Resource }) {
               </div>
             ))}
           </dl>
-        </Drawer>
+        </Modal>
       )}
     </div>
   );
